@@ -5,6 +5,7 @@
 #include <QHeaderView>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QPoint>
 #include <QRegularExpression>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -67,8 +68,9 @@ class Object3Window : public QWidget {
   }
 
 public:
-  Object3Window() {
+  explicit Object3Window(const QPoint &position = QPoint(680, 120)) {
     setWindowTitle("Object3 - Сортування");
+    move(position);
     resize(560, 300);
     table->setColumnCount(4);
     table->setHorizontalHeaderLabels({"1", "2", "3", "4"});
@@ -96,7 +98,11 @@ public:
 
 int main(int argc, char *argv[]) {
   QApplication app(argc, argv);
-  Object3Window window;
+  QPoint position(680, 120);
+  if (argc >= 3)
+    position = QPoint(QString::fromLocal8Bit(argv[1]).toInt(),
+                      QString::fromLocal8Bit(argv[2]).toInt());
+  Object3Window window(position);
   window.show();
   return app.exec();
 }

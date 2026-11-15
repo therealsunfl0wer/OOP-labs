@@ -3,18 +3,20 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDoubleSpinBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFormLayout>
-#include <QLabel>
 #include <QLocalSocket>
+#include <QMainWindow>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QProcess>
-#include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
-class Lab6Window : public QWidget {
+class Lab6Window : public QMainWindow {
   enum class State { Idle, WaitingObject2, WaitingObject3 };
   State state = State::Idle;
   QLocalSocket object2Socket;
@@ -27,9 +29,6 @@ class Lab6Window : public QWidget {
   double minimum = 0;
   double maximum = 0;
   bool closing = false;
-  QSpinBox *countInput = nullptr;
-  QDoubleSpinBox *minimumInput = nullptr;
-  QDoubleSpinBox *maximumInput = nullptr;
 
   QLocalSocket *socketFor(State target) {
     return target == State::WaitingObject2 ? &object2Socket : &object3Socket;
@@ -46,13 +45,31 @@ class Lab6Window : public QWidget {
     socket.flush();
   }
 
+  void sendCommand(State target) {
+    if (target == State::WaitingObject2) {
+      send(object2Socket,
+           Lab6Protocol::command("GENERATE",
+                                 {QString::number(count),
+                                  QString::number(minimum, 'f', 2),
+                                  QString::number(maximum, 'f', 2)}));
+    } else {
+      send(object3Socket, Lab6Protocol::command("SORT"));
+    }
+  }
+
   void startChild(State target) {
     QProcess &process =
         target == State::WaitingObject2 ? object2Process : object3Process;
     if (process.state() == QProcess::NotRunning) {
-      const QString name =
-          target == State::WaitingObject2 ? "/object2" : "/object3";
-      process.start(QCoreApplication::applicationDirPath() + name);
+      const bool object2 = target == State::WaitingObject2;
+      const int windowWidth = 560;
+      const int gap = 20;
+      const int managerX = this->x();
+      const int x = object2 ? managerX - windowWidth - gap
+                : managerX + width() + gap;
+      const QString name = object2 ? "/object2" : "/object3";
+      process.start(QCoreApplication::applicationDirPath() + name,
+                    {QString::number(x), QString::number(y())});
     }
   }
 
@@ -60,6 +77,11 @@ class Lab6Window : public QWidget {
     if (closing || state != target)
       return;
     QLocalSocket *socket = socketFor(target);
+    if (socket->state() == QLocalSocket::ConnectedState) {
+      retryTimer.stop();
+      sendCommand(target);
+      return;
+    }
     if (socket->state() != QLocalSocket::UnconnectedState)
       return;
     const bool object2 = target == State::WaitingObject2;
@@ -69,13 +91,14 @@ class Lab6Window : public QWidget {
     if (attempts >= 80)
       fail(object2 ? "Не вдалося запустити Object2."
                    : "Не вдалося запустити Object3.");
+    else
+      retryTimer.start(100);
   }
 
   void beginConnection(State target) {
     state = target;
     attempts = 0;
     tryConnect(target);
-    retryTimer.start(100);
   }
 
   void handleReply(QLocalSocket &socket) {
@@ -93,47 +116,53 @@ class Lab6Window : public QWidget {
     }
   }
 
-  void runTask() {
+  void openRunDialog() {
     if (state != State::Idle)
       return;
-    if (minimumInput->value() > maximumInput->value()) {
+
+    QDialog dialog(this);
+    dialog.setWindowTitle("Параметри генерації");
+    QVBoxLayout layout(&dialog);
+    QFormLayout form;
+
+    QSpinBox countInput;
+    countInput.setRange(1, 100000);
+    countInput.setValue(20);
+    QDoubleSpinBox minimumInput;
+    minimumInput.setRange(-1e9, 1e9);
+    minimumInput.setDecimals(2);
+    QDoubleSpinBox maximumInput;
+    maximumInput.setRange(-1e9, 1e9);
+    maximumInput.setDecimals(2);
+    maximumInput.setValue(100);
+    form.addRow("n:", &countInput);
+    form.addRow("Min:", &minimumInput);
+    form.addRow("Max:", &maximumInput);
+    layout.addLayout(&form);
+
+    QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    layout.addWidget(&buttons);
+    connect(&buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    if (dialog.exec() != QDialog::Accepted)
+      return;
+    if (minimumInput.value() > maximumInput.value()) {
       QMessageBox::warning(this, "Помилка", "Min має бути не більшим за Max.");
       return;
     }
-    count = countInput->value();
-    minimum = minimumInput->value();
-    maximum = maximumInput->value();
+    count = countInput.value();
+    minimum = minimumInput.value();
+    maximum = maximumInput.value();
     beginConnection(State::WaitingObject2);
   }
 
 public:
   Lab6Window() {
     setWindowTitle("Lab6 - Менеджер");
-    QVBoxLayout *layout = new QVBoxLayout(this);
-    QFormLayout *form = new QFormLayout;
-
-    countInput = new QSpinBox(this);
-    countInput->setRange(1, 100000);
-    countInput->setValue(20);
-
-    minimumInput = new QDoubleSpinBox(this);
-    minimumInput->setRange(-1e9, 1e9);
-    minimumInput->setDecimals(2);
-
-    maximumInput = new QDoubleSpinBox(this);
-    maximumInput->setRange(-1e9, 1e9);
-    maximumInput->setDecimals(2);
-    maximumInput->setValue(100);
-
-    form->addRow("n:", countInput);
-    form->addRow("Min:", minimumInput);
-    form->addRow("Max:", maximumInput);
-
-    layout->addLayout(form);
-    
-    QPushButton *button = new QPushButton("Виконати", this);
-    layout->addWidget(button);
-    connect(button, &QPushButton::clicked, this, &Lab6Window::runTask);
+    QMenu *menu = menuBar()->addMenu("Запустити");
+    menu->addAction("Генерація і сортування", this,
+                    &Lab6Window::openRunDialog);
     
     connect(&retryTimer, &QTimer::timeout, this, [this] {
       if (state == State::WaitingObject2 || state == State::WaitingObject3)
@@ -141,15 +170,11 @@ public:
     });
     connect(&object2Socket, &QLocalSocket::connected, this, [this] {
       if (state == State::WaitingObject2)
-        send(object2Socket,
-             Lab6Protocol::command("GENERATE",
-                                   {QString::number(count),
-                                    QString::number(minimum, 'f', 2),
-                                    QString::number(maximum, 'f', 2)}));
+        tryConnect(State::WaitingObject2);
     });
     connect(&object3Socket, &QLocalSocket::connected, this, [this] {
       if (state == State::WaitingObject3)
-        send(object3Socket, Lab6Protocol::command("SORT"));
+        tryConnect(State::WaitingObject3);
     });
     connect(&object2Socket, &QLocalSocket::readyRead, this,
             [this] { handleReply(object2Socket); });
@@ -163,7 +188,7 @@ public:
       if (state == State::WaitingObject3)
         startChild(state);
     });
-    adjustSize();
+    resize(360, 120);
   }
 
 protected:

@@ -11,8 +11,9 @@ set_target_properties(object3 PROPERTIES RUNTIME_OUTPUT_DIRECTORY
 install(TARGETS object3 RUNTIME DESTINATION bin)
 
 add_custom_target(run-object3
-    COMMAND object3
+    COMMAND ${CMAKE_COMMAND} -E env "QT_QPA_PLATFORM=xcb" $<TARGET_FILE:object3>
     DEPENDS object3
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     USES_TERMINAL
 )
+
