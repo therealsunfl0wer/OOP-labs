@@ -72,3 +72,18 @@ cmake --build build --target lab1
 # Run it
 ./build/1-vs-setup/lab1
 ```
+
+---
+
+## 📌 RGR: Sticky Notes (variant 10)
+
+The course calculation-and-graphics work lives in `rgr-project/`. It is a separate
+CMake project, not one of the six labs. It's a Qt Widgets sticky notes app that
+manages up to 10 non-modal note windows through the `rgr_dialogs` static library
+(`MyDialog` base class, `NoteDialog` subclass, and `Manager`).
+
+```bash
+cmake -S rgr-project -B rgr-project/build
+cmake --build rgr-project/build
+./rgr-project/build/rgr
+```
