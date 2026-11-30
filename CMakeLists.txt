@@ -23,4 +23,4 @@ add_subdirectory(6-message-driven-system/manager)
 
 # Individual project (RGR) — only buildable once you've picked a topic
 # and populated rgr-project/src. Comment out until then.
-# add_subdirectory(rgr-project)
+add_subdirectory(rgr-project)
