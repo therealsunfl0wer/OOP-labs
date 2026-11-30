@@ -6,6 +6,7 @@
 
 class QListWidget;
 class QMenu;
+class QAction;
 class MyDialog;
 
 class MainWindow : public QMainWindow {
@@ -23,10 +24,9 @@ public:
   MainWindow(QWidget *parent = nullptr);
 
 private:
-  void addDialogRow(QListWidget *dialogList, QMenu *windowMenu,
-                    MyDialog *dialog);
-  void rebuildWindowMenu(QListWidget *dialogList, QMenu *windowMenu);
-  void createNote(QListWidget *dialogList, QMenu *windowMenu);
+  void rebuildDialogList(QListWidget *dialogList);
+  void rebuildWindowMenu(QMenu *windowMenu, QAction *newNoteAction);
+  void createNote(QListWidget *dialogList);
 };
 
 #endif // MAINWINDOW_H

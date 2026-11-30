@@ -1,5 +1,4 @@
 #include "mainwindow.h"
-#include "mydialog.h"
 #include <QAbstractItemView>
 #include <QAction>
 #include <QHBoxLayout>
@@ -9,66 +8,53 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QTimer>
 
-void MainWindow::addDialogRow(QListWidget *dialogList, QMenu *windowMenu,
-                              MyDialog *dialog) {
-  QListWidgetItem *item = new QListWidgetItem;
-  QWidget *rowWidget = new QWidget(dialogList);
-  QHBoxLayout *layout = new QHBoxLayout(rowWidget);
-  layout->setContentsMargins(6, 2, 6, 2);
+void MainWindow::rebuildDialogList(QListWidget *dialogList) {
+  dialogList->clear();
 
-  QLabel *label = new QLabel(dialog->displayName(), rowWidget);
-  label->setAttribute(Qt::WA_TransparentForMouseEvents);
-  QPushButton *removeButton = new QPushButton("Видалити", rowWidget);
-  layout->addWidget(label, 1);
-  layout->addWidget(removeButton);
+  for (int row = 0; row < manager.dialogCount(); ++row) {
+    MyDialog *dialog = manager.dialogAt(row);
+    QListWidgetItem *item = new QListWidgetItem;
+    QWidget *rowWidget = new QWidget(dialogList);
+    QHBoxLayout *layout = new QHBoxLayout(rowWidget);
+    layout->setContentsMargins(6, 2, 6, 2);
 
-  dialogList->addItem(item);
-  item->setSizeHint(rowWidget->sizeHint());
-  dialogList->setItemWidget(item, rowWidget);
-  connect(removeButton, &QPushButton::clicked, dialog,
-          [dialog]() { dialog->close(); });
-  connect(dialog, &QWidget::windowTitleChanged, this,
-          [this, dialogList, windowMenu, label](const QString &title) {
-            label->setText(title);
-            rebuildWindowMenu(dialogList, windowMenu);
-          });
-  connect(dialog, &QDialog::finished, this,
-          [this, dialog, dialogList, windowMenu, item]() {
-            manager.removeDialog(dialog);
-            delete dialogList->takeItem(dialogList->row(item));
-            rebuildWindowMenu(dialogList, windowMenu);
-          });
+    QLabel *label = new QLabel(dialog->displayName(), rowWidget);
+    label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    QPushButton *removeButton = new QPushButton("Видалити", rowWidget);
+    layout->addWidget(label, 1);
+    layout->addWidget(removeButton);
+
+    dialogList->addItem(item);
+    item->setSizeHint(rowWidget->sizeHint());
+    dialogList->setItemWidget(item, rowWidget);
+    connect(removeButton, &QPushButton::clicked, dialog,
+            [dialog]() { dialog->close(); });
+  }
 }
 
-void MainWindow::rebuildWindowMenu(QListWidget *dialogList,
-                                   QMenu *windowMenu) {
-  windowMenu->clear();
-
-  QAction *newNoteAction =
-      windowMenu->addAction("Створити нотатку", QKeySequence::New);
-  connect(newNoteAction, &QAction::triggered, this,
-          [this, dialogList, windowMenu]() {
-            createNote(dialogList, windowMenu);
-          });
+void MainWindow::rebuildWindowMenu(QMenu *windowMenu,
+                                   QAction *newNoteAction) {
+  const QList<QAction *> actions = windowMenu->actions();
+  for (QAction *action : actions) {
+    if (action != newNoteAction) {
+      windowMenu->removeAction(action);
+      delete action;
+    }
+  }
 
   if (manager.dialogCount() > 0) {
     windowMenu->addSeparator();
   }
   for (int row = 0; row < manager.dialogCount(); ++row) {
-    QAction *dialogAction = windowMenu->addAction(manager.dialogName(row));
+    QAction *dialogAction =
+        windowMenu->addAction(manager.dialogAt(row)->displayName());
     connect(dialogAction, &QAction::triggered, this,
-            [this, dialogList, windowMenu, row]() {
-              manager.showDialog(row);
-              QTimer::singleShot(0, this, [this, dialogList, windowMenu]() {
-                rebuildWindowMenu(dialogList, windowMenu);
-              });
-            });
+            [this, row]() { manager.showDialog(row); });
   }
 }
 
-void MainWindow::createNote(QListWidget *dialogList, QMenu *windowMenu) {
+void MainWindow::createNote(QListWidget *dialogList) {
   MyDialog *dialog = manager.newDialog();
   if (!dialog) {
     QMessageBox::information(this, "Нотатки",
@@ -76,10 +62,10 @@ void MainWindow::createNote(QListWidget *dialogList, QMenu *windowMenu) {
     return;
   }
 
-  addDialogRow(dialogList, windowMenu, dialog);
-  dialogList->setCurrentItem(dialogList->item(dialogList->count() - 1));
+  connect(dialog, &QDialog::finished, this,
+          [this, dialog]() { manager.removeDialog(dialog); });
+  dialogList->setCurrentRow(manager.dialogCount() - 1);
   dialogList->setFocus();
-  rebuildWindowMenu(dialogList, windowMenu);
 }
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
@@ -93,16 +79,23 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
   fileMenu->addAction("Вихід", QKeySequence::Quit, this, &QWidget::close);
 
   QMenu *windowMenu = menuBar()->addMenu("Вікно");
+  QAction *newNoteAction =
+      windowMenu->addAction("Створити нотатку", QKeySequence::New);
+  connect(newNoteAction, &QAction::triggered, this,
+          [this, dialogList]() { createNote(dialogList); });
   connect(windowMenu, &QMenu::aboutToShow, this,
-          [this, dialogList, windowMenu]() {
-            rebuildWindowMenu(dialogList, windowMenu);
+          [this, windowMenu, newNoteAction]() {
+            rebuildWindowMenu(windowMenu, newNoteAction);
+          });
+  connect(&manager, &Manager::dialogsChanged, this,
+          [this, dialogList, windowMenu, newNoteAction]() {
+            rebuildDialogList(dialogList);
+            rebuildWindowMenu(windowMenu, newNoteAction);
           });
   connect(dialogList, &QListWidget::itemActivated, this,
-          [this, dialogList, windowMenu](QListWidgetItem *item) {
+          [this, dialogList](QListWidgetItem *item) {
             manager.showDialog(dialogList->row(item));
-            rebuildWindowMenu(dialogList, windowMenu);
           });
-  rebuildWindowMenu(dialogList, windowMenu);
 
   QMenu *helpMenu = menuBar()->addMenu("Довідка");
   helpMenu->addAction("Про програму", QKeySequence::WhatsThis, this, [this]() {

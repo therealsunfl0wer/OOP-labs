@@ -17,6 +17,7 @@ MyDialog *Manager::newDialog() {
   NoteDialog *dialog = new NoteDialog(name);
   dialogs.push_back(dialog);
 
+  emit dialogsChanged();
   dialog->show();
   return dialog;
 }
@@ -25,14 +26,19 @@ int Manager::dialogCount() const {
   return static_cast<int>(dialogs.size());
 }
 
-QString Manager::dialogName(int row) const { return dialogs[row]->displayName(); }
+MyDialog *Manager::dialogAt(int row) const {
+  if (row < 0 || static_cast<std::size_t>(row) >= dialogs.size()) {
+    return nullptr;
+  }
+  return dialogs[row];
+}
 
 void Manager::showDialog(int row) {
-  if (row < 0 || static_cast<std::size_t>(row) >= dialogs.size()) {
+  MyDialog *dialog = dialogAt(row);
+  if (!dialog) {
     return;
   }
 
-  MyDialog *dialog = dialogs[row];
   dialog->show();
   dialog->raise();
   dialog->activateWindow();
@@ -44,5 +50,6 @@ void Manager::removeDialog(MyDialog *dialog) {
   if (position != dialogs.end()) {
     dialogs.erase(position);
     dialog->deleteLater();
+    emit dialogsChanged();
   }
 }
