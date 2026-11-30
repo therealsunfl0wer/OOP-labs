@@ -2,6 +2,16 @@
 
 MyDialog::MyDialog(QWidget *parent) : QDialog(parent) {
   setModal(false);
-  setAttribute(Qt::WA_DeleteOnClose);
-  setWindowFlag(Qt::WindowStaysOnTopHint);
+}
+
+void MyDialog::setPinned(bool pinned) {
+  if (windowFlags().testFlag(Qt::WindowStaysOnTopHint) == pinned) {
+    return;
+  }
+
+  const bool wasVisible = isVisible();
+  setWindowFlag(Qt::WindowStaysOnTopHint, pinned);
+  if (wasVisible) {
+    show();
+  }
 }

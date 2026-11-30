@@ -79,7 +79,7 @@ cmake --build build --target lab1
 
 The course calculation-and-graphics work lives in `rgr-project/`. It is a separate
 CMake project, not one of the six labs. It's a Qt Widgets sticky notes app that
-manages up to 10 non-modal note windows through the `rgr_dialogs` static library
+manages up to 10 non-modal note windows through a small dialog library
 (`MyDialog` base class, `NoteDialog` subclass, and `Manager`).
 
 ```bash

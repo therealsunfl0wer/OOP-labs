@@ -12,6 +12,7 @@ public:
   ~MyDialog() override = default;
 
   virtual QString displayName() const = 0;
+  void setPinned(bool pinned);
 };
 
 #endif // MYDIALOG_H

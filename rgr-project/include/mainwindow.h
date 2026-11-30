@@ -5,6 +5,7 @@
 #include <QMainWindow>
 
 class QListWidget;
+class QMenu;
 class MyDialog;
 
 class MainWindow : public QMainWindow {
@@ -22,7 +23,10 @@ public:
   MainWindow(QWidget *parent = nullptr);
 
 private:
-  void addDialogRow(QListWidget *dialogList, MyDialog *dialog);
+  void addDialogRow(QListWidget *dialogList, QMenu *windowMenu,
+                    MyDialog *dialog);
+  void rebuildWindowMenu(QListWidget *dialogList, QMenu *windowMenu);
+  void createNote(QListWidget *dialogList, QMenu *windowMenu);
 };
 
 #endif // MAINWINDOW_H
