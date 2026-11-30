@@ -2,15 +2,15 @@
 #define MANAGER_H
 
 #include "mydialog.h"
+#include <QList>
 #include <QObject>
-#include <vector>
 
 class Manager : public QObject {
   Q_OBJECT
 
 private:
-  static constexpr std::size_t MAX_DIALOGS = 10;
-  std::vector<MyDialog *> dialogs;
+  static constexpr qsizetype MAX_DIALOGS = 10;
+  QList<MyDialog *> dialogs;
   int nextDialogNumber = 1;
 
 public:
@@ -21,7 +21,7 @@ public:
   Manager &operator=(const Manager &) = delete;
 
   MyDialog *newDialog();
-  int dialogCount() const;
+  qsizetype dialogCount() const;
   MyDialog *dialogAt(int row) const;
   void showDialog(int row);
   void removeDialog(MyDialog *dialog);

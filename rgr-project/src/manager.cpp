@@ -1,6 +1,5 @@
 #include "manager.h"
 #include "notedialog.h"
-#include <algorithm>
 
 Manager::~Manager() {
   for (MyDialog *dialog : dialogs) {
@@ -22,15 +21,13 @@ MyDialog *Manager::newDialog() {
   return dialog;
 }
 
-int Manager::dialogCount() const {
-  return static_cast<int>(dialogs.size());
-}
+qsizetype Manager::dialogCount() const { return dialogs.size(); }
 
 MyDialog *Manager::dialogAt(int row) const {
-  if (row < 0 || static_cast<std::size_t>(row) >= dialogs.size()) {
+  if (row < 0 || row >= dialogs.size()) {
     return nullptr;
   }
-  return dialogs[row];
+  return dialogs.at(row);
 }
 
 void Manager::showDialog(int row) {
@@ -45,10 +42,7 @@ void Manager::showDialog(int row) {
 }
 
 void Manager::removeDialog(MyDialog *dialog) {
-  const std::vector<MyDialog *>::iterator position =
-      std::find(dialogs.begin(), dialogs.end(), dialog);
-  if (position != dialogs.end()) {
-    dialogs.erase(position);
+  if (dialogs.removeOne(dialog)) {
     dialog->deleteLater();
     emit dialogsChanged();
   }
