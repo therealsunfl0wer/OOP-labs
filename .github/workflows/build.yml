@@ -31,7 +31,7 @@ jobs:
             os: windows-latest
             qt_arch: win64_msvc2019_64
           - name: macos
-            os: macos-14
+            os: macos-latest
             qt_arch: clang_64
 
     steps:
